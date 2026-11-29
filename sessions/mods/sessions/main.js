@@ -5,7 +5,7 @@
 // button on a hovered row deletes it, after a confirm.
 // Each machine lists its own with scan.py, which keeps a cache in ~/.cache/herdr-sessions there.
 import { View, div, svg, image } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { v_flex, h_flex, InputState, Input, Popover } from "gpui-base";
 import { exec, hc, spaces, panes, terminals, run, theme, appHome, readTextFile, props, closeOverlay, nextCommand, layout } from "herdr";
 
 const REFRESH = 60000;     // while shown; a hidden panel doesn't poll
@@ -78,6 +78,7 @@ export default class Sessions extends View {
     this.limit = PAGE;
     this.hover = null;    // the hovered row's key: it shows the trash button
     this.confirm = null;  // the row asking "Delete?"
+    this.menu = null;     // the row whose right-click menu (Open / Fork) is open
     this.deleting = {};   // key -> true while its delete runs, or the error it gave
     this.scope = localStorage.getItem("scope") ?? "space";
     this.hidden = new Set(JSON.parse(localStorage.getItem("hidden") ?? "[]"));
@@ -459,6 +460,38 @@ export default class Sessions extends View {
     const bits = [spec.name, s.model, s.prompts ? `${s.prompts} prompt${s.prompts === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ");
     const where = [this.scope !== "space" && s.cwd ? base(s.cwd) : null, this.scope === "all" && s.on ? s.on : null].filter(Boolean).join(" · ");
     const running = liveOf(s), asking = this.confirm === k, hovered = this.hover === k;
+    const item = (id, label, fork) => div()
+      .id(`${id}-${k}`)
+      .px(10)
+      .py(5)
+      .rounded(6)
+      .cursor_pointer()
+      .text_size(12.5)
+      .text_color(t.foreground)
+      .hover((el) => el.bg(t.hover))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        this.menu = null;
+        this.open(s, fork, cx);
+        cx.notify();
+      })
+      .child(label);
+    const menu = v_flex().w(140).p(4).rounded(10).border_1().border_color(t.border).bg(t.popover).shadow_lg()
+      .child(item("open", "Open", false))
+      .when(Boolean(spec.fork), (el) => el.child(item("fork", "Fork", true)));
+    // Right-click opens the menu; the row itself is its trigger.
+    return Popover.new(`menu-${k}`).mouse_button("right").anchor("top_right").open(this.menu === k)
+      .on_open_change((open, cx) => {
+        if (open) this.menu = k;
+        else if (this.menu === k) this.menu = null;
+        cx.notify();
+      })
+      .content(menu)
+      .trigger(this.rowBody(t, s, i, spec, k, bits, where, running, asking, hovered));
+  }
+
+  rowBody(t, s, i, spec, k, bits, where, running, asking, hovered) {
     return v_flex()
       .id(`s-${k}`)
       .flex_none()
@@ -467,7 +500,7 @@ export default class Sessions extends View {
       .gap(2)
       .rounded(7)
       .cursor_pointer()
-      .when(i === this.at || asking, (el) => el.bg(t.hover))
+      .when(i === this.at || asking || this.menu === k, (el) => el.bg(t.hover))
       .hover((el) => el.bg(t.hover))
       .on_hover((on, cx) => {
         if (on) this.hover = k;
@@ -607,6 +640,6 @@ export default class Sessions extends View {
           cx.notify();
         })
         .child(div().flex_1().truncate().child(this.scripted ? "Showing scripted runs · hide" : `${hiddenBots} scripted run${hiddenBots === 1 ? "" : "s"} hidden · show`))
-        .child(div().flex_none().child("⇧-click forks")));
+        .child(div().flex_none().child("⇧-click forks · right-click for menu")));
   }
 }

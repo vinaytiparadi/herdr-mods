@@ -1,6 +1,6 @@
 # Sessions
 
-A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest first. It covers this computer and every connected machine, and you can narrow it to the shown space's repository, its machine, or everything. Type to search titles, folders and every prompt you typed. Click a session to resume it in a new tab, in the folder it worked in on its machine; shift-click forks it. Hover a row for a trash button that deletes the session, after asking. It's in the side panel next to Files and Changes, and `cmd-shift-s` opens it as a popup.
+A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest first. It covers this computer and every connected machine, and you can narrow it to the shown space's repository, its machine, or everything. Type to search titles, folders and every prompt you typed. Click a session to resume it in a new tab, in the folder it worked in on its machine; shift-click forks it, and right-click opens a menu with Open and Fork. Hover a row for a trash button that deletes the session, after asking. It's in the side panel next to Files and Changes, and `cmd-shift-s` opens it as a popup.
 
 ![Sessions](preview.png)
 
@@ -41,7 +41,7 @@ A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest
   - While the delete runs, the row shows a spinner and "Deleting…".
 - **"Show 50 more · 120 left"**: a 28px bordered button under the first 50 rows. Each press adds 50 more.
 - **When nothing matches**, one line: "No sessions match “query”.", "No sessions in <folder> yet." or "No sessions yet.". When agents are hidden it adds "Kiro is hidden; click its icon above to show it."
-- **The footer**: a 1px `border` line on top, 11px `dim`, `foreground` on hover. On the left, "225 scripted runs hidden · show" or "Showing scripted runs · hide"; on the right, "⇧-click forks".
+- **The footer**: a 1px `border` line on top, 11px `dim`, `foreground` on hover. On the left, "225 scripted runs hidden · show" or "Showing scripted runs · hide"; on the right, "⇧-click forks · right-click for menu".
 
 ## How it behaves
 
@@ -84,7 +84,7 @@ A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest
 - **Searching:**
   - Typing filters the loaded rows at once. A row must hold every word in its title, first or last prompt, folder, model, branch, id, agent name or machine.
   - After 250 ms of no typing, every machine also runs `scan.py search <words…>` over each session's saved prompts (up to 300 hits). The hits are merged in.
-- **Opening:** clicking a row, Enter in the search field, or the `open`/`fork` commands.
+- **Opening:** clicking a row, Enter in the search field, the `open`/`fork` commands, or the right-click menu (a `Popover` on the row, opened by the right button: Open, and Fork for agents that have one).
   - **Resume:**
     - `claude --resume <id>`
     - `codex resume <id>`

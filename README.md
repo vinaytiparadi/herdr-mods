@@ -56,7 +56,7 @@ herdr-app do mod.open '{"name":"session-diff"}'                                 
 
 Click **Sessions** in the tab bar to open it as a side panel, or press `cmd-shift-s` (`ctrl-shift-s` on Linux) to open
 it as a popup. The tabs choose the scope: the current folder, this computer, or all machines. Click a session to
-resume it in a new tab, or shift-click to fork it. Hover a session for its delete button.
+resume it in a new tab, or shift-click to fork it. Right-click a session for a menu with both. Hover a session for its delete button.
 
 ![Sessions popup, session names blurred](sessions/preview.png)
 
