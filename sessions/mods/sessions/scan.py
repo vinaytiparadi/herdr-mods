@@ -298,7 +298,8 @@ def claude(idx, rows):
             if m:
                 s["at"] = max(s.get("at", 0), ms(m.group(1).decode()))
         t.close()
-        if not s.get("n") or str(s.get("entry", "")).startswith("sdk"):
+        # SDK runs are bots, except Remote Control's sessions (sdk-cli), which always carry a name.
+        if not s.get("n") or (str(s.get("entry", "")).startswith("sdk") and not s.get("named")):
             continue
         rows.append(row("claude", sid, s, s.get("named") or s.get("title"), s.get("cwd"), s.get("at") or s["mtime"] * 1000))
 

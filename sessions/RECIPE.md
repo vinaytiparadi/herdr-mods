@@ -57,7 +57,7 @@ A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest
     - User lines that are tool results, `isMeta` or `isSidechain` are skipped. `<system-reminder>…</system-reminder>` blocks are stripped. Text starting with `<` (slash commands, shell escapes) or `[Request interrupted` isn't a prompt.
     - The title is the custom title, else the AI title, else the summary, else the first prompt.
     - The model comes from the last `assistant` lines read, stepping past `<synthetic>`, up to 20 of them. The time is the last `timestamp`.
-    - Sessions with no prompts, or whose `entrypoint` starts with `sdk`, are left out.
+    - Sessions with no prompts are left out. So are those whose `entrypoint` starts with `sdk`, unless they have a custom title: Remote Control sessions run as `sdk-cli` and are always named, while unnamed SDK runs are bots.
   - **Codex:**
     - Sessions come from the `threads` table of the newest `~/.codex/state_<n>.sqlite`, opened read-only: `archived = 0` and `source` in `cli`, `vscode`.
     - It reads `id`, `cwd`, `title`, `first_user_message`, `model`, `updated_at`/`updated_at_ms` and `git_branch`, whichever exist.
