@@ -1,5 +1,5 @@
 // Sessions: the coding-agent sessions saved on this computer and on every connected machine
-// (Claude Code, Codex, Kiro), newest first, for the shown space's repo, its machine or everywhere.
+// (Claude Code, Codex, OpenCode, Kiro), newest first, for the shown space's repo, its machine or everywhere.
 // Type to search titles, folders and every prompt typed; click a session to resume it in a new tab
 // on its machine, in the folder it worked in; shift-click forks it (Claude Code, Codex). The trash
 // button on a hovered row deletes it, after a confirm.
@@ -17,6 +17,7 @@ const RECENT = 10 * 60000; // a session this fresh may still be running somewher
 const AGENTS = {
   claude: { name: "Claude Code", icon: "icons/claude.svg", resume: (s) => ["claude", "--resume", s.id], fork: (s) => ["claude", "--resume", s.id, "--fork-session"] },
   codex: { name: "Codex", icon: "icons/codex.svg", resume: (s) => ["codex", "resume", s.id], fork: (s) => ["codex", "fork", s.id] },
+  opencode: { name: "OpenCode", icon: "icons/opencode.svg", resume: (s) => ["opencode", "--session", s.id] },
   kiro: { name: "Kiro", icon: "icons/kiro.svg", resume: (s) => ["kiro-cli", "chat", "--agent-engine", s.engine ?? "v2", "--resume-id", s.id] },
 };
 

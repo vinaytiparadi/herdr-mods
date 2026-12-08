@@ -1,5 +1,5 @@
 # Sessions' scanner: lists the coding-agent sessions saved on this machine (Claude Code, Codex,
-# Kiro), newest first, as one JSON document on stdout. main.js runs it on each machine with
+# OpenCode, Kiro), newest first, as one JSON document on stdout. main.js runs it on each machine with
 # `python3 -c <this file> <action> ...`; it must run on the system python3 (3.9 on AL2023).
 #   list [--scripted] [--since <sig>]   every session (scripted runs too with --scripted); just
 #                                       {"same": true} when the list's sig is still <sig>
@@ -45,7 +45,8 @@ partial = False
 
 MODEL = re.compile(rb'"model":"([^"]+)"')
 STAMP = re.compile(rb'"timestamp":"([^"]+)"')
-ID = re.compile(r"^(sess_)?[0-9A-Fa-f][0-9A-Fa-f-]{7,63}$")
+# Claude and Codex use UUIDs, Kiro and OpenCode ids such as sess_… / ses_… (mixed case).
+ID = re.compile(r"^(?:sess_|ses_)?[A-Za-z0-9][A-Za-z0-9_-]{7,80}$")
 # The start of a JSON string, at most PROMPT_CAP characters (escapes whole): prompts can be
 # megabytes (a bot pasting a whole chat back in), and only their start is kept.
 STR = re.compile(rb'"((?:[^"\\]|\\.){0,%d})' % PROMPT_CAP)
@@ -355,6 +356,124 @@ def codex(idx, rows):
         con.close()
 
 
+# OpenCode: its SQLite database, ~/.local/share/opencode/opencode.db. Current versions keep
+# sessions in session_v2 and user messages in session_message; older ones in session plus
+# message/part. Both layouts are read, preferring the newer one when a session has both.
+def opencode_db():
+    dirs = []
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg:
+        dirs.append(os.path.join(xdg, "opencode"))
+    dirs += [os.path.join(HOME, ".local", "share", "opencode"),
+             os.path.join(HOME, "Library", "Application Support", "opencode")]
+    for d in dirs:
+        p = os.path.join(d, "opencode.db")
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def opencode_model(raw):
+    """session.model is JSON ({"id":…,"providerID":…}) in both layouts; show provider/id."""
+    if not raw:
+        return None
+    try:
+        m = json.loads(raw)
+    except ValueError:
+        return raw
+    if not isinstance(m, dict):
+        return str(m)
+    mid, prov = m.get("id") or m.get("modelID"), m.get("providerID")
+    return (prov + "/" + mid) if mid and prov and "/" not in mid else (mid or prov)
+
+
+def opencode_texts(con, tables, sid):
+    """The prompts typed in one OpenCode session, oldest first, from either storage layout."""
+    texts = []
+    if "session_message" in tables:
+        for (raw,) in con.execute("select data from session_message where session_id = ? and type = 'user' order by seq", (sid,)):
+            try:
+                o = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(o.get("text"), str):
+                texts.append(o["text"])
+    if texts or not ("message" in tables and "part" in tables):
+        return texts
+    for mid, raw in con.execute("select id, data from message where session_id = ? order by time_created", (sid,)):
+        try:
+            o = json.loads(raw)
+        except ValueError:
+            continue
+        if o.get("role") != "user":
+            continue
+        for (praw,) in con.execute("select data from part where message_id = ? order by time_created", (mid,)):
+            try:
+                p = json.loads(praw)
+            except ValueError:
+                continue
+            if p.get("type") == "text" and isinstance(p.get("text"), str):
+                texts.append(p["text"])
+                break
+    return texts
+
+
+def opencode(idx, rows):
+    db = opencode_db()
+    if not db:
+        return
+    con = sqlite3.connect("file:%s?mode=ro" % db, uri=True, timeout=2)
+    try:
+        tables = {r[0] for r in con.execute("select name from sqlite_master where type = 'table'")}
+        table = "session_v2" if "session_v2" in tables else "session" if "session" in tables else None
+        if not table:
+            return
+        cols = {r[1] for r in con.execute("pragma table_info(%s)" % table)}
+        want = [c for c in ("id", "directory", "title", "model", "time_created", "time_updated", "time_archived", "parent_id") if c in cols]
+        q, where = "select %s from %s" % (", ".join(want), table), []
+        if "parent_id" in cols:
+            where.append("parent_id is null")  # subagents are not sessions to resume on their own
+        if "time_archived" in cols:
+            where.append("time_archived is null")
+        if where:
+            q += " where " + " and ".join(where)
+        q += " order by time_updated desc"
+        for r in con.execute(q):
+            d = dict(zip(want, r))
+            sid = d.get("id")
+            if not sid:
+                continue
+            key, cache = "opencode:" + sid, "@opencode/" + sid
+            p, updated = text_path(key), int(d.get("time_updated") or d.get("time_created") or 0)
+            old = idx.files.get(cache)
+            if old and old.get("sig") == [updated] and old.get("key") == key and os.path.exists(p):
+                s = old
+            else:
+                texts = [one_line(x) for x in opencode_texts(con, tables, sid)]
+                texts = [x for x in texts if x]
+                if not texts:
+                    continue
+                s = {"first": texts[0][:SNIP], "last": texts[-1][:SNIP], "n": len(texts), "sig": [updated], "key": key}
+                kept, chars = [], 0
+                for text in texts:
+                    if chars >= TEXT_CAP:
+                        break
+                    piece = text[:PROMPT_CAP]
+                    kept.append(piece)
+                    chars += len(piece) + 1
+                os.makedirs(TEXT, exist_ok=True)
+                with open(p, "w") as f:
+                    f.write("\n".join(kept) + "\n")
+                idx.files[cache] = s
+                idx.dirty = True
+            idx.seen.add(cache)
+            s["model"] = opencode_model(d.get("model"))
+            title = one_line(d.get("title"))
+            rows.append(row("opencode", sid, s, title if title and title != s["first"] else s["first"], d.get("directory"), updated))
+    finally:
+        con.close()
+
+
 def kiro_prompt(content):
     if isinstance(content, str):
         return content
@@ -472,7 +591,7 @@ def row(agent, sid, s, title, cwd, updated):
 def scan():
     idx = Index()
     rows, errors = [], []
-    for name, fn in (("claude", claude), ("codex", codex), ("kiro", kiro)):
+    for name, fn in (("claude", claude), ("codex", codex), ("opencode", opencode), ("kiro", kiro)):
         try:
             fn(idx, rows)
         except Exception as e:  # one agent's surprise shouldn't hide the others
@@ -499,8 +618,9 @@ def run(argv, cwd):
 
 
 def delete(agent, sid, engine, cwd):
-    """Deletes one session for good: Codex and Kiro with their own commands (which also fix their
-    indexes), Claude Code (which has none per session) by removing what `claude purge` would."""
+    """Deletes one session for good: Codex, OpenCode and Kiro with their own commands (which also
+    fix their indexes), Claude Code (which has none per session) by removing what `claude purge`
+    would."""
     if not ID.match(sid):
         raise ValueError("not a session id: %r" % sid)
     where = cwd if cwd and os.path.isdir(cwd) else HOME
@@ -517,6 +637,8 @@ def delete(agent, sid, engine, cwd):
                 os.remove(p)
     elif agent == "codex":
         run(["codex", "delete", "--force", sid], where)
+    elif agent == "opencode":
+        run(["opencode", "session", "delete", sid], where)
     elif agent == "kiro":
         base = os.path.join(HOME, ".kiro", "sessions")
         left = lambda: glob.glob(os.path.join(base, "*", sid)) if engine == "v3" else [p for p in [os.path.join(base, "cli", sid + ".json")] if os.path.exists(p)]

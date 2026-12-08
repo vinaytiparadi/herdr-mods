@@ -1,6 +1,6 @@
 # Sessions
 
-A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest first. It covers this computer and every connected machine, and you can narrow it to the shown space's repository, its machine, or everything. Type to search titles, folders and every prompt you typed. Click a session to resume it in a new tab, in the folder it worked in on its machine; shift-click forks it. Hover a row for a trash button that deletes the session, after asking. It's in the side panel next to Files and Changes, and `cmd-shift-s` opens it as a popup.
+A list of your saved coding-agent sessions (Claude Code, Codex, OpenCode and Kiro), newest first. It covers this computer and every connected machine, and you can narrow it to the shown space's repository, its machine, or everything. Type to search titles, folders and every prompt you typed. Click a session to resume it in a new tab, in the folder it worked in on its machine; shift-click forks it. Hover a row for a trash button that deletes the session, after asking. It's in the side panel next to Files and Changes, and `cmd-shift-s` opens it as a popup.
 
 ![Sessions](preview.png)
 
@@ -11,7 +11,7 @@ A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest
   - In the side panel column (368px by default, 280–900): the mod fills it on `chrome`.
   - As a popup (`mod.open sessions`, `cmd-shift-s`): 460×600 on `popover`, with the search field focused.
 - **The header** (10px padding, 6px at the bottom, 7px gaps):
-  - A row: "Sessions" (12px, semibold, `foreground`), then one 22px toggle per agent (Claude Code, Codex, Kiro), then a 22px refresh button. A toggle is the agent's 13px full-color icon (Herdr's `icons/claude.svg`, `icons/codex.svg`, `icons/kiro.svg`) on a `raised` square while shown, and the icon at 30% opacity with no square while hidden. The refresh button is `refresh.svg` 13px `muted`; while any machine is loading, it's the shipped `mods/workspace-chrome/spinner.svg` at 12px in `working`, spinning every 900 ms.
+  - A row: "Sessions" (12px, semibold, `foreground`), then one 22px toggle per agent (Claude Code, Codex, OpenCode, Kiro), then a 22px refresh button. A toggle is the agent's 13px full-color icon (Herdr's `icons/claude.svg`, `icons/codex.svg`, `icons/opencode.svg`, `icons/kiro.svg`) on a `raised` square while shown, and the icon at 30% opacity with no square while hidden. The refresh button is `refresh.svg` 13px `muted`; while any machine is loading, it's the shipped `mods/workspace-chrome/spinner.svg` at 12px in `working`, spinning every 900 ms.
   - A 30px search field: 7px radius, 1px `border`, `background`. Shipped `mods/workspace-chrome/search.svg` at 13px in `dim`, then the input (12px) with the placeholder "Search titles, folders and prompts…".
   - Three scope chips (22px, 8px padding, 6px radius, 11.5px), the chosen one `foreground` on `raised` and the others `muted`:
     - the repository's folder name, or "This space", with its count
@@ -63,6 +63,12 @@ A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest
     - It reads `id`, `cwd`, `title`, `first_user_message`, `model`, `updated_at`/`updated_at_ms` and `git_branch`, whichever exist.
     - The title is used only when it differs from the first message.
     - Prompt counts and search text come from `~/.codex/history.jsonl` (`session_id`, `text`).
+  - **OpenCode:**
+    - Sessions come from `~/.local/share/opencode/opencode.db` (`$XDG_DATA_HOME/opencode`, else `~/Library/Application Support/opencode` on macOS), opened read-only.
+    - Current versions keep them in `session_v2`, with user messages in `session_message` (`type = 'user'`, `data.text`). Older ones are in `session` plus `message`/`part`; both layouts are read, preferring the newer one.
+    - Sessions with a `parent_id` (subagents) or `time_archived` are left out.
+    - The model is the JSON in `model`, shown as `<providerID>/<id>` unless the id already contains a provider.
+    - Prompt counts and search text come from the user messages, oldest first, capped like the other agents.
   - **Kiro v3:**
     - Each session is `~/.kiro/sessions/<folder hash>/sess_*/` holding `session.json` and `messages.jsonl`.
     - Prompts are the `"type":"user"` payloads. The title "New Session" counts as none.
@@ -88,11 +94,12 @@ A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest
   - **Resume:**
     - `claude --resume <id>`
     - `codex resume <id>`
+    - `opencode --session <id>`
     - `kiro-cli chat --agent-engine <v3|v2> --resume-id <id>`
   - **Fork (shift-click):**
     - `claude --resume <id> --fork-session`
     - `codex fork <id>`
-    - Kiro has no fork, so shift-click resumes it.
+    - OpenCode and Kiro have no fork, so shift-click resumes them.
   - If a live terminal already runs that session (its id is in the terminal's argv), a plain click focuses it with `pane.focus` instead.
   - Otherwise, a new tab named by the first 28 characters of the title, in this order:
     - the shown space, if it's on the session's machine
@@ -104,8 +111,9 @@ A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest
   - The trash button asks; Delete deletes, Cancel or Escape stops asking.
   - The `delete` command asks the first time and deletes the second.
   - A session open in a live terminal isn't deleted.
-  - `scan.py delete <agent> <id> <engine> <cwd>` runs on the session's machine. It first checks that the id looks like a session id: hex with dashes, optionally after `sess_`.
+  - `scan.py delete <agent> <id> <engine> <cwd>` runs on the session's machine. It first checks that the id looks like a session id: letters, digits, `_` and `-`, optionally after `sess_` or `ses_`.
   - **Codex:** `codex delete --force <id>`, run in the session's folder (or home).
+  - **OpenCode:** `opencode session delete <id>`, run in the session's folder (or home).
   - **Kiro:** `kiro-cli chat --agent-engine v3|v2 --delete-session <id>`. Afterwards it checks that the files are gone and reports "kiro-cli didn't delete it" if they aren't.
   - **Claude Code:** there's no command, so it removes:
     - `projects/*/<id>.jsonl` and `projects/*/<id>/`
@@ -124,7 +132,7 @@ A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest
   - `scan.py` is the scanner.
   - `mod.json`: `{ "place": "none", "title": "Sessions", "overlay": { "width": 460, "height": 600 } }`.
   - Icons: `sessions.svg`, `refresh.svg` and `trash.svg`, 24-unit stroke icons drawn in `currentColor`.
-  - It also uses Herdr's own `icons/claude.svg`, `icons/codex.svg` and `icons/kiro.svg` (with `image()`), and the shipped `mods/workspace-chrome/spinner.svg` and `search.svg`.
+  - It also uses Herdr's own `icons/claude.svg`, `icons/codex.svg`, `icons/opencode.svg` and `icons/kiro.svg` (with `image()`), and the shipped `mods/workspace-chrome/spinner.svg` and `search.svg`.
 - **keys.json:** `{ "global": { "cmd-shift-s": "mod.open:sessions" } }`. Use `ctrl-shift-s` off macOS.
 - **The tab-bar button and the side-panel block come from `install.py`**, the same file that ships in `mods/session-diff/`. Herdr's `tabs` mod and `main` layout are read-only, so it builds copies from the installed version:
   - `mods/my-tabs`:
@@ -151,6 +159,7 @@ A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest
     - `index.json`, tagged with `VERSION` (4), holds, per transcript, its inode and device, how far it was read (`off`), its mtime and what it held.
     - A changed inode, or a file that shrank, is read again from the start. Deleted files drop out with their text.
     - Kiro's `session.json` is parsed again only when its mtime or size changes.
+    - OpenCode has no transcript file to follow, so its entry is keyed by `@opencode/<id>` and rewritten only when the session's `time_updated` changes.
     - `text/<agent>_<id>.txt` keeps each session's prompts for search: up to 1,000 characters per prompt (`PROMPT_CAP`) and 8,000 per session.
   - **Reading:** only the bytes appended since the last run are read. The file is mapped (`mmap`), and a bytes regex finds just the marker lines. Kiro prompts are read in place from the start of the JSON string, capped at `PROMPT_CAP`, without parsing the whole line.
   - **Limits:** rows carry 200 characters of the first and last prompt; `list` returns at most 5,000 rows.
@@ -164,6 +173,7 @@ A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest
 - Saving any file in `mods/sessions/` reloads the mod, `scan.py` included. `scan.py` is read once per copy and cached.
 - Tinting a full-color icon with `svg()` gives a solid square. Draw the agent icons with `image()` and fade them with `.opacity()`.
 - `kiro-cli … --delete-session` prints "Deleted" even for an unknown id, so check that the files are gone afterwards.
+- OpenCode's database is opened read-only, so it can be scanned while OpenCode is running. Its schema may change between versions; the reader checks which tables and columns exist instead of assuming them.
 - Claude Code has no per-session delete command (`claude purge` works per project), so deleting removes its files directly.
 - "Open in a tab" is detected only when the session id appears in a live terminal's argv, as it does for tabs this mod opened. A session started fresh with `claude` and still running isn't detected. For a session that changed in the last 10 minutes, the only protection is the warning.
 - Clicks and presses stop propagation (`cx.stop_propagation()` on mouse-down), or the mod runtime blurs the search field. A row ignores a click within 400 ms of a press on its own trash, Delete or Cancel button.
@@ -173,10 +183,10 @@ A list of your saved coding-agent sessions (Claude Code, Codex and Kiro), newest
 
 - `herdr-app check ~/.config/herdr-app/mods/sessions` passes, and so does `herdr-app check ~/.config/herdr-app/mods/my-tabs` after `install.py`.
 - The tab bar shows Files, Changes and Sessions. Sessions opens and closes the side panel, and `cmd-shift-s` opens and closes the popup.
-- With Claude Code, Codex or Kiro history on this computer, "This computer" lists it newest first, with agent, model and prompt count. A connected remote machine's sessions appear under "All", tagged with its name.
+- With Claude Code, Codex, OpenCode or Kiro history on this computer, "This computer" lists it newest first, with agent, model and prompt count. A connected remote machine's sessions appear under "All", tagged with its name.
 - The space chip lists only sessions inside the shown space's repository.
 - Typing a word that appears only in an old prompt finds that session within about a second.
-- Clicking a row opens a new tab running `claude --resume <id>` (or the Codex/Kiro equivalent) in its folder. Shift-click on a Claude Code row runs it with `--fork-session`.
+- Clicking a row opens a new tab running `claude --resume <id>` (or the Codex/OpenCode/Kiro equivalent) in its folder. Shift-click on a Claude Code row runs it with `--fork-session`.
 - The trash button on a throwaway session asks "Delete for good?". Delete removes the row, and a refresh doesn't bring it back.
 - Clicking the footer shows the scripted runs and changes its text to "Showing scripted runs · hide".
 - A second `python3 -c "$(cat scan.py)" list` on the same machine runs in well under a second.

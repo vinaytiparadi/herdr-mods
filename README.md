@@ -4,8 +4,8 @@ Two personal mods for the [Herdr](https://herdr.dev) app, plus an installer that
 
 - **Diff** ([`session-diff/`](session-diff/RECIPE.md)): shows what an agent changed in any folder, including folders that aren't git repos. It
   compares against snapshot baselines and has syntax highlighting, a side-by-side view and a baseline history.
-- **Sessions** ([`sessions/`](sessions/RECIPE.md)): lists Claude Code, Codex and Kiro sessions on every machine Herdr knows. You can
-  resume, fork or delete them.
+- **Sessions** ([`sessions/`](sessions/RECIPE.md)): lists Claude Code, Codex, OpenCode and Kiro sessions on every machine
+  Herdr knows. You can resume, fork or delete them.
 
 ## Works on every machine, nothing to install
 
@@ -14,8 +14,8 @@ and Sessions lists the sessions on every machine you've added to Herdr. Neither 
 daemon, no package, on this computer or the others. Their scripts are sent along each time and run with tools the
 machines already have:
 - **Diff:** `sh`, `python3` and `git`. Git is used only as a diff tool; the folder doesn't need to be a repo.
-- **Sessions:** `python3` 3.9 or newer. To delete Codex or Kiro sessions it uses their own CLIs (`codex`, `kiro-cli`),
-  which are there if you use those agents.
+- **Sessions:** `python3` 3.9 or newer. To delete Codex, OpenCode or Kiro sessions it uses their own CLIs (`codex`,
+  `opencode`, `kiro-cli`), which are there if you use those agents.
 
 ## Using Diff
 
@@ -56,7 +56,7 @@ herdr-app do mod.open '{"name":"session-diff"}'                                 
 
 Click **Sessions** in the tab bar to open it as a side panel, or press `cmd-shift-s` (`ctrl-shift-s` on Linux) to open
 it as a popup. The tabs choose the scope: the current folder, this computer, or all machines. Click a session to
-resume it in a new tab, or shift-click to fork it. Hover a session for its delete button.
+resume it in a new tab, or shift-click to fork it (Claude Code and Codex). Hover a session for its delete button.
 
 ![Sessions popup, session names blurred](sessions/preview.png)
 
@@ -97,9 +97,10 @@ date and re-runs `install.py`. If that fails you get a warning toast, and the ol
 Neither mod uses the network. Both run programs and read files outside their own folder:
 - **Diff** runs `sh` and `python3` (`snapshot.sh`, `baseline.py`) on the folder's machine. It reads the folder and keeps
   baselines in `~/.cache/herdr-session-diff/` there.
-- **Sessions** runs `python3` (`scan.py`) on each machine. It reads `~/.claude/projects`, `~/.codex` and `~/.kiro`, keeps
-  an index in `~/.cache/herdr-sessions/`, and deletes a session only when you confirm it (with `codex delete`,
-  `kiro-cli … --delete-session`, or by removing a Claude Code session's files).
+- **Sessions** runs `python3` (`scan.py`) on each machine. It reads `~/.claude/projects`, `~/.codex`, `~/.kiro` and
+  OpenCode's `~/.local/share/opencode/opencode.db`, keeps an index in `~/.cache/herdr-sessions/`, and deletes a session
+  only when you confirm it (with `codex delete`, `opencode session delete`, `kiro-cli … --delete-session`, or by
+  removing a Claude Code session's files).
 - **install.py** writes `mods/my-tabs/`, `layouts/my-herdr.json` and new keys in `keys.json`, and runs `herdr-app check`.
 
 ## Notes for agents
