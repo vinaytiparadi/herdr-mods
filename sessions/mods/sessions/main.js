@@ -268,7 +268,7 @@ export default class Sessions extends View {
       if (space) {
         if (!space.active) run("space.select", { id: space.id });
         run("tab.new", { space: space.id, name, folder, argv });
-      } else run("space.new", { ...(s.on ? { machine: s.on } : {}), folder, tab: name, argv });
+      } else run("space.new", { machine: s.on ?? "", folder, tab: name, argv });
       // Last: closing the popup ends this copy and its tasks.
       close();
     });
